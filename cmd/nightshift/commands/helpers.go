@@ -31,8 +31,14 @@ func agentByName(cfg *config.Config, provider string) (agents.Agent, error) {
 			return nil, fmt.Errorf("copilot CLI not found in PATH (install via 'gh' or standalone)")
 		}
 		return a, nil
+	case "gemini":
+		a := newGeminiAgentFromConfig(cfg)
+		if !a.Available() {
+			return nil, fmt.Errorf("gemini CLI not found in PATH (install via 'npm install -g geminicli' or see https://geminicli.com)")
+		}
+		return a, nil
 	default:
-		return nil, fmt.Errorf("unknown provider: %s (supported: claude, codex, copilot)", provider)
+		return nil, fmt.Errorf("unknown provider: %s (supported: claude, codex, copilot, gemini)", provider)
 	}
 }
 
@@ -72,4 +78,21 @@ func newCopilotAgentFromConfig(cfg *config.Config) *agents.CopilotAgent {
 	}
 	// TODO: when DangerouslySkipPermissions is enabled, pass --allow-all-tools flag to copilot agent
 	return agents.NewCopilotAgent(opts...)
+}
+
+func newGeminiAgentFromConfig(cfg *config.Config) *agents.GeminiAgent {
+	if cfg == nil {
+		return agents.NewGeminiAgent()
+	}
+
+	// Get config options with defaults
+	approvalMode := "yolo"
+	if cfg.Providers.Gemini.ApprovalMode != "" {
+		approvalMode = cfg.Providers.Gemini.ApprovalMode
+	}
+
+	return agents.NewGeminiAgent(
+		agents.WithGeminiBinaryPath(cfg.Providers.Gemini.BinaryPath),
+		agents.WithApprovalMode(approvalMode),
+	)
 }

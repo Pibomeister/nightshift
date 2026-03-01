@@ -62,7 +62,8 @@ type ProvidersConfig struct {
 	Claude  ProviderConfig `mapstructure:"claude"`
 	Codex   ProviderConfig `mapstructure:"codex"`
 	Copilot ProviderConfig `mapstructure:"copilot"`
-	// Preference sets provider order (e.g., ["claude", "codex", "copilot"]).
+	Gemini  ProviderConfig `mapstructure:"gemini"`
+	// Preference sets provider order (e.g., ["claude", "codex", "copilot", "gemini"]).
 	Preference []string `mapstructure:"preference"`
 }
 
@@ -74,6 +75,10 @@ type ProviderConfig struct {
 	DangerouslySkipPermissions bool `mapstructure:"dangerously_skip_permissions"`
 	// DangerouslyBypassApprovalsAndSandbox tells the CLI to bypass approvals and sandboxing.
 	DangerouslyBypassApprovalsAndSandbox bool `mapstructure:"dangerously_bypass_approvals_and_sandbox"`
+	// BinaryPath is the path to the provider's CLI binary (for Gemini, defaults to "gemini")
+	BinaryPath string `mapstructure:"binary_path"`
+	// ApprovalMode sets the tool approval mode for Gemini (default, auto_edit, yolo)
+	ApprovalMode string `mapstructure:"approval_mode"`
 }
 
 // ProjectConfig defines a project to manage.
@@ -258,6 +263,12 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("providers.copilot.data_path", DefaultCopilotDataPath)
 	// SECURITY: Default to false to require explicit opt-in for allowing all tools
 	v.SetDefault("providers.copilot.dangerously_skip_permissions", false)
+
+	// Gemini defaults
+	v.SetDefault("providers.gemini.enabled", true)
+	v.SetDefault("providers.gemini.data_path", "~/.gemini")
+	v.SetDefault("providers.gemini.binary_path", "gemini")
+	v.SetDefault("providers.gemini.approval_mode", "yolo") // Autonomous mode
 
 	// Logging defaults
 	v.SetDefault("logging.level", DefaultLogLevel)
