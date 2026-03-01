@@ -1,0 +1,81 @@
+package commands
+
+import (
+	"fmt"
+	"os/exec"
+	"strings"
+
+	"github.com/marcus/nightshift/internal/agents"
+	"github.com/marcus/nightshift/internal/config"
+)
+
+// agentByName creates an agent for the given provider name.
+// Returns an error if the provider is unknown or its CLI is not in PATH.
+func agentByName(cfg *config.Config, provider string) (agents.Agent, error) {
+	switch strings.ToLower(provider) {
+	case "claude":
+		a := newClaudeAgentFromConfig(cfg)
+		if !a.Available() {
+			return nil, fmt.Errorf("claude CLI not found in PATH")
+		}
+		return a, nil
+	case "codex":
+		a := newCodexAgentFromConfig(cfg)
+		if !a.Available() {
+			return nil, fmt.Errorf("codex CLI not found in PATH")
+		}
+		return a, nil
+	case "copilot":
+		a := newCopilotAgentFromConfig(cfg)
+		if !a.Available() {
+			return nil, fmt.Errorf("copilot CLI not found in PATH (install via 'gh' or standalone)")
+		}
+		return a, nil
+	case "gemini":
+		a := newGeminiAgentFromConfig(cfg)
+		if !a.Available() {
+			return nil, fmt.Errorf("gemini CLI not found in PATH (install via 'npm install -g geminicli' or see https://geminicli.com)")
+		}
+		return a, nil
+	default:
+		return nil, fmt.Errorf("unknown provider: %s (supported: claude, codex, copilot, gemini)", provider)
+	}
+}
+
+func newClaudeAgentFromConfig(cfg *config.Config) *agents.ClaudeAgent {
+	if cfg == nil {
+		return agents.NewClaudeAgent()
+	}
+	return agents.NewClaudeAgent(
+		agents.WithDangerouslySkipPermissions(cfg.Providers.Claude.DangerouslySkipPermissions),
+	)
+}
+
+func newCodexAgentFromConfig(cfg *config.Config) *agents.CodexAgent {
+	if cfg == nil {
+		return agents.NewCodexAgent()
+	}
+	return agents.NewCodexAgent(
+		agents.WithDangerouslyBypassApprovalsAndSandbox(cfg.Providers.Codex.DangerouslyBypassApprovalsAndSandbox),
+	)
+}
+
+func newCopilotAgentFromConfig(cfg *config.Config) *agents.CopilotAgent {
+	if cfg == nil {
+		return agents.NewCopilotAgent()
+	}
+
+	// Auto-detect: prefer standalone copilot, fallback to gh
+	binaryPath := "gh"
+	if _, err := exec.LookPath("copilot"); err == nil {
+		binaryPath = "copilot"
+	}
+
+	// Copilot uses DangerouslySkipPermissions for --allow-all-tools flag
+	// Note: The agent already uses --no-ask-user for autonomous mode
+	opts := []agents.CopilotOption{
+		agents.WithCopilotBinaryPath(binaryPath),
+	}
+	// TODO: when DangerouslySkipPermissions is enabled, pass --allow-all-tools flag to copilot agent
+	return agents.NewCopilotAgent(opts...)
+}

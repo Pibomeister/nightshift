@@ -726,6 +726,7 @@ Description: %s
 
 ## Instructions
 0. You are running autonomously. If the task is broad or ambiguous, choose a concrete, minimal scope that delivers value and state any assumptions in the description.
+0b. AVOID work that other AI agents have already done. Check existing branches/PRs for similar work before starting. Do not duplicate efforts from Claude, Codex, Copilot, or other AI agent branches.
 1. Work on a new branch and plan to submit a PR. Never work directly on the primary branch.%s
 2. Before creating your branch, record the current branch name and plan to switch back after the PR is opened.
 3. If you create commits, include a concise message with these git trailers:
