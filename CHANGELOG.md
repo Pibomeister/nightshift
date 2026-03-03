@@ -2,6 +2,21 @@
 
 All notable changes to nightshift are documented in this file.
 
+## [Unreleased]
+
+### Features
+- **Agent instructions** — add detailed agent instructions for PII Exposure Scanner (#34)
+- **Gemini support** — add Gemini CLI provider support
+- **AI agents** — add instruction to avoid work from other AI agents
+- **Timeout flag** — add --timeout flag to run and daemon commands (#27)
+
+### Fixes
+- **Lint warnings** — resolve lint warnings in copilot provider and helpers (#38)
+- **Process groups** — capture partial output on timeout and kill process groups (#33)
+
+### Documentation
+- **Task reference** — add comprehensive task reference page for all 59 built-in tasks (#30)
+
 ## [v0.3.3] - 2026-02-19
 
 ### Features
