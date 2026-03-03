@@ -190,11 +190,12 @@ func runRun(cmd *cobra.Command, args []string) error {
 	claudeProvider := providers.NewClaudeWithPath(cfg.ExpandedProviderPath("claude"))
 	codexProvider := providers.NewCodexWithPath(cfg.ExpandedProviderPath("codex"))
 	copilotProvider := providers.NewCopilotWithPath(cfg.ExpandedProviderPath("copilot"))
+	geminiProvider := providers.NewGeminiWithPath(cfg.ExpandedProviderPath("gemini"))
 
 	// Initialize budget manager
 	cal := calibrator.New(database, cfg)
 	trend := trends.NewAnalyzer(database, cfg.Budget.SnapshotRetentionDays)
-	budgetMgr := budget.NewManagerFromProviders(cfg, claudeProvider, codexProvider, copilotProvider, budget.WithBudgetSource(cal), budget.WithTrendAnalyzer(trend))
+	budgetMgr := budget.NewManagerFromProviders(cfg, claudeProvider, codexProvider, copilotProvider, geminiProvider, budget.WithBudgetSource(cal), budget.WithTrendAnalyzer(trend))
 
 	// Determine projects to run
 	projects, err := resolveProjects(cfg, projectPath)
@@ -310,6 +311,22 @@ func selectProvider(cfg *config.Config, budgetMgr *budget.Manager, log *logging.
 					makeAgent: func() agents.Agent { return newCodexAgentFromConfig(cfg) },
 				})
 			}
+		case "copilot":
+			if cfg.Providers.Copilot.Enabled {
+				candidates = append(candidates, candidate{
+					name:      "copilot",
+					binary:    "gh",
+					makeAgent: func() agents.Agent { return newCopilotAgentFromConfig(cfg) },
+				})
+			}
+		case "gemini":
+			if cfg.Providers.Gemini.Enabled {
+				candidates = append(candidates, candidate{
+					name:      "gemini",
+					binary:    "gemini",
+					makeAgent: func() agents.Agent { return newGeminiAgentFromConfig(cfg) },
+				})
+			}
 		}
 	}
 
@@ -363,7 +380,7 @@ func selectProvider(cfg *config.Config, budgetMgr *budget.Manager, log *logging.
 }
 
 func providerPreference(cfg *config.Config) []string {
-	defaults := []string{"claude", "codex"}
+	defaults := []string{"claude", "codex", "copilot", "gemini"}
 	if cfg == nil || len(cfg.Providers.Preference) == 0 {
 		return defaults
 	}
@@ -375,7 +392,7 @@ func providerPreference(cfg *config.Config) []string {
 		if name == "" || seen[name] {
 			continue
 		}
-		if name != "claude" && name != "codex" {
+		if name != "claude" && name != "codex" && name != "copilot" && name != "gemini" {
 			continue
 		}
 		seen[name] = true

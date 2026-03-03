@@ -13,10 +13,11 @@ import (
 
 // GeminiAgent spawns Gemini CLI for task execution.
 type GeminiAgent struct {
-	binaryPath string        // Path to gemini binary (default: "gemini")
-	timeout    time.Duration // Default timeout
-	runner     CommandRunner // Command executor (for testing)
-	approvalMode string    // Approval mode: default, auto_edit, yolo
+	binaryPath   string        // Path to gemini binary (default: "gemini")
+	timeout      time.Duration // Default timeout
+	runner       CommandRunner // Command executor (for testing)
+	approvalMode string        // Approval mode: default, auto_edit, yolo
+	model        string        // Model to use (e.g., "gemini-2.5-pro")
 }
 
 // GeminiOption configures a GeminiAgent.
@@ -43,13 +44,21 @@ func WithApprovalMode(mode string) GeminiOption {
 	}
 }
 
+// WithGeminiModel sets the model to use.
+func WithGeminiModel(model string) GeminiOption {
+	return func(a *GeminiAgent) {
+		a.model = model
+	}
+}
+
 // NewGeminiAgent creates a Gemini CLI agent.
 func NewGeminiAgent(opts ...GeminiOption) *GeminiAgent {
 	a := &GeminiAgent{
-		binaryPath:  "gemini",
-		timeout:     DefaultTimeout,
-		runner:      &ExecRunner{},
+		binaryPath:   "gemini",
+		timeout:      DefaultTimeout,
+		runner:       &ExecRunner{},
 		approvalMode: "yolo", // Default to yolo for autonomous operation
+		model:        "gemini-3.1-pro-preview",
 	}
 	for _, opt := range opts {
 		opt(a)
@@ -88,6 +97,9 @@ func (a *GeminiAgent) Execute(ctx context.Context, opts ExecuteOptions) (*Execut
 	// Add flags
 	args = append(args, "--output-format", "json")
 	args = append(args, "--approval-mode", a.approvalMode)
+	if a.model != "" {
+		args = append(args, "--model", a.model)
+	}
 
 	// Build stdin content from files if provided
 	var stdinContent string
@@ -216,11 +228,11 @@ func (a *GeminiAgent) extractJSON(output []byte) []byte {
 // Based on gemini /stats command output.
 type GeminiUsage struct {
 	SessionID    string    `json:"session_id"`
-	Model       string    `json:"model"`
+	Model        string    `json:"model"`
 	InputTokens  int64     `json:"input_tokens"`
 	OutputTokens int64     `json:"output_tokens"`
-	Duration    float64   `json:"duration_seconds"`
-	Timestamp   time.Time `json:"timestamp"`
+	Duration     float64   `json:"duration_seconds"`
+	Timestamp    time.Time `json:"timestamp"`
 }
 
 // Available checks if the gemini binary is available in PATH.

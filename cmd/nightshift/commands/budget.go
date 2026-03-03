@@ -49,6 +49,7 @@ func runBudget(filterProvider string) error {
 	var claude *providers.Claude
 	var codex *providers.Codex
 	var copilot *providers.Copilot
+	var gemini *providers.Gemini
 
 	if cfg.Providers.Claude.Enabled {
 		dataPath := cfg.ExpandedProviderPath("claude")
@@ -77,10 +78,19 @@ func runBudget(filterProvider string) error {
 		}
 	}
 
+	if cfg.Providers.Gemini.Enabled {
+		dataPath := cfg.ExpandedProviderPath("gemini")
+		if dataPath != "" {
+			gemini = providers.NewGeminiWithPath(dataPath)
+		} else {
+			gemini = providers.NewGemini()
+		}
+	}
+
 	// Create budget manager
 	cal := calibrator.New(database, cfg)
 	trend := trends.NewAnalyzer(database, cfg.Budget.SnapshotRetentionDays)
-	mgr := budget.NewManagerFromProviders(cfg, claude, codex, copilot, budget.WithBudgetSource(cal), budget.WithTrendAnalyzer(trend))
+	mgr := budget.NewManagerFromProviders(cfg, claude, codex, copilot, gemini, budget.WithBudgetSource(cal), budget.WithTrendAnalyzer(trend))
 
 	providerList, err := resolveProviderList(cfg, filterProvider)
 	if err != nil {

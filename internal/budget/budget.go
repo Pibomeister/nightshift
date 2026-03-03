@@ -38,6 +38,12 @@ type CopilotUsageProvider interface {
 	GetResetTime(mode string) (time.Time, error)
 }
 
+// GeminiUsageProvider extends UsageProvider for Gemini-specific usage methods.
+type GeminiUsageProvider interface {
+	UsageProvider
+	GetUsedPercent(mode string, weeklyBudget int64) (float64, error)
+}
+
 // BudgetEstimate provides a resolved weekly budget with metadata.
 type BudgetEstimate struct {
 	WeeklyTokens int64
@@ -72,18 +78,20 @@ type Manager struct {
 	claude       ClaudeUsageProvider
 	codex        CodexUsageProvider
 	copilot      CopilotUsageProvider
+	gemini       GeminiUsageProvider
 	budgetSource BudgetSource
 	trend        TrendAnalyzer
 	nowFunc      func() time.Time // for testing
 }
 
 // NewManager creates a budget manager with the given configuration and providers.
-func NewManager(cfg *config.Config, claude ClaudeUsageProvider, codex CodexUsageProvider, copilot CopilotUsageProvider, opts ...Option) *Manager {
+func NewManager(cfg *config.Config, claude ClaudeUsageProvider, codex CodexUsageProvider, copilot CopilotUsageProvider, gemini GeminiUsageProvider, opts ...Option) *Manager {
 	mgr := &Manager{
 		cfg:     cfg,
 		claude:  claude,
 		codex:   codex,
 		copilot: copilot,
+		gemini:  gemini,
 		nowFunc: time.Now,
 	}
 	for _, opt := range opts {
@@ -318,6 +326,12 @@ func (m *Manager) GetUsedPercent(provider string) (float64, error) {
 		monthlyLimit := weeklyBudget * 4 // Approximate: 4 weeks per month
 		return m.copilot.GetUsedPercent(mode, monthlyLimit)
 
+	case "gemini":
+		if m.gemini == nil {
+			return 0, fmt.Errorf("gemini provider not configured")
+		}
+		return m.gemini.GetUsedPercent(mode, weeklyBudget)
+
 	default:
 		return 0, fmt.Errorf("unknown provider: %s", provider)
 	}
@@ -336,6 +350,10 @@ func (m *Manager) usedPercentSource(provider string) string {
 	case "copilot":
 		// Copilot tracks locally, so source is always "local-tracking"
 		return "local-tracking"
+	case "gemini":
+		if reporter, ok := m.gemini.(UsedPercentSourceProvider); ok {
+			return reporter.LastUsedPercentSource()
+		}
 	}
 	return ""
 }
@@ -395,6 +413,15 @@ func (m *Manager) DaysUntilWeeklyReset(provider string) (int, error) {
 			return 1, nil // At least 1 day
 		}
 		return days, nil
+
+	case "gemini":
+		// Gemini resets weekly; assume Sunday reset (same as Claude)
+		// TODO: Check actual Gemini API for reset time if available
+		weekday := int(now.Weekday())
+		if weekday == 0 {
+			return 7, nil // It's Sunday, next reset in 7 days
+		}
+		return 7 - weekday, nil
 
 	default:
 		return 7, nil // Default for unknown providers
@@ -468,10 +495,11 @@ func (t *Tracker) Remaining() int64 {
 }
 
 // NewManagerFromProviders is a convenience constructor that accepts the concrete provider types.
-func NewManagerFromProviders(cfg *config.Config, claude *providers.Claude, codex *providers.Codex, copilot *providers.Copilot, opts ...Option) *Manager {
+func NewManagerFromProviders(cfg *config.Config, claude *providers.Claude, codex *providers.Codex, copilot *providers.Copilot, gemini *providers.Gemini, opts ...Option) *Manager {
 	var claudeProvider ClaudeUsageProvider
 	var codexProvider CodexUsageProvider
 	var copilotProvider CopilotUsageProvider
+	var geminiProvider GeminiUsageProvider
 
 	if claude != nil {
 		claudeProvider = claude
@@ -482,6 +510,9 @@ func NewManagerFromProviders(cfg *config.Config, claude *providers.Claude, codex
 	if copilot != nil {
 		copilotProvider = copilot
 	}
+	if gemini != nil {
+		geminiProvider = gemini
+	}
 
-	return NewManager(cfg, claudeProvider, codexProvider, copilotProvider, opts...)
+	return NewManager(cfg, claudeProvider, codexProvider, copilotProvider, geminiProvider, opts...)
 }

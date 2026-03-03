@@ -91,8 +91,14 @@ func newGeminiAgentFromConfig(cfg *config.Config) *agents.GeminiAgent {
 		approvalMode = cfg.Providers.Gemini.ApprovalMode
 	}
 
+	model := "gemini-3.1-pro-preview"
+	if cfg.Providers.Gemini.Model != "" {
+		model = cfg.Providers.Gemini.Model
+	}
+
 	return agents.NewGeminiAgent(
 		agents.WithGeminiBinaryPath(cfg.Providers.Gemini.BinaryPath),
 		agents.WithApprovalMode(approvalMode),
+		agents.WithGeminiModel(model),
 	)
 }

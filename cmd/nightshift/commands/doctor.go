@@ -92,8 +92,8 @@ func runDoctor(cmd *cobra.Command, args []string) error {
 	checkDaemon(add)
 
 	checkCLIs(cfg, add)
-	claudeProvider, codexProvider, copilotProvider := checkProviders(cfg, add)
-	checkBudget(cfg, database, claudeProvider, codexProvider, copilotProvider, add)
+	claudeProvider, codexProvider, copilotProvider, geminiProvider := checkProviders(cfg, add)
+	checkBudget(cfg, database, claudeProvider, codexProvider, copilotProvider, geminiProvider, add)
 	checkSnapshots(cfg, database, add)
 	checkTmux(cfg, add)
 
@@ -195,10 +195,11 @@ func checkCLIs(cfg *config.Config, add func(string, checkStatus, string)) {
 	}
 }
 
-func checkProviders(cfg *config.Config, add func(string, checkStatus, string)) (*providers.Claude, *providers.Codex, *providers.Copilot) {
+func checkProviders(cfg *config.Config, add func(string, checkStatus, string)) (*providers.Claude, *providers.Codex, *providers.Copilot, *providers.Gemini) {
 	var claudeProvider *providers.Claude
 	var codexProvider *providers.Codex
 	var copilotProvider *providers.Copilot
+	var geminiProvider *providers.Gemini
 
 	mode := cfg.Budget.Mode
 	if mode == "" {
@@ -254,13 +255,28 @@ func checkProviders(cfg *config.Config, add func(string, checkStatus, string)) (
 		}
 	}
 
-	return claudeProvider, codexProvider, copilotProvider
+	if cfg.Providers.Gemini.Enabled {
+		path := cfg.ExpandedProviderPath("gemini")
+		if _, err := os.Stat(path); err != nil {
+			add("gemini.data_path", statusFail, fmt.Sprintf("missing %s", path))
+		} else {
+			add("gemini.data_path", statusOK, path)
+		}
+		geminiProvider = providers.NewGeminiWithPath(path)
+		if pct, err := geminiProvider.GetUsedPercent(mode, int64(cfg.GetProviderBudget("gemini"))); err != nil {
+			add("gemini.usage", statusFail, err.Error())
+		} else {
+			add("gemini.usage", statusOK, fmt.Sprintf("%.1f%% used (%s)", pct, mode))
+		}
+	}
+
+	return claudeProvider, codexProvider, copilotProvider, geminiProvider
 }
 
-func checkBudget(cfg *config.Config, database *db.DB, claudeProvider *providers.Claude, codexProvider *providers.Codex, copilotProvider *providers.Copilot, add func(string, checkStatus, string)) {
+func checkBudget(cfg *config.Config, database *db.DB, claudeProvider *providers.Claude, codexProvider *providers.Codex, copilotProvider *providers.Copilot, geminiProvider *providers.Gemini, add func(string, checkStatus, string)) {
 	cal := calibrator.New(database, cfg)
 	trend := trends.NewAnalyzer(database, cfg.Budget.SnapshotRetentionDays)
-	budgetMgr := budget.NewManagerFromProviders(cfg, claudeProvider, codexProvider, copilotProvider, budget.WithBudgetSource(cal), budget.WithTrendAnalyzer(trend))
+	budgetMgr := budget.NewManagerFromProviders(cfg, claudeProvider, codexProvider, copilotProvider, geminiProvider, budget.WithBudgetSource(cal), budget.WithTrendAnalyzer(trend))
 
 	if cfg.Providers.Claude.Enabled {
 		if allowance, err := budgetMgr.CalculateAllowance("claude"); err != nil {
@@ -277,12 +293,20 @@ func checkBudget(cfg *config.Config, database *db.DB, claudeProvider *providers.
 			add("budget.codex", statusOK, fmt.Sprintf("%.1f%% used, %d tokens available", allowance.UsedPercent, allowance.Allowance))
 		}
 	}
+
+	if cfg.Providers.Gemini.Enabled {
+		if allowance, err := budgetMgr.CalculateAllowance("gemini"); err != nil {
+			add("budget.gemini", statusFail, err.Error())
+		} else {
+			add("budget.gemini", statusOK, fmt.Sprintf("%.1f%% used, %d tokens available", allowance.UsedPercent, allowance.Allowance))
+		}
+	}
 }
 
 func checkSnapshots(cfg *config.Config, database *db.DB, add func(string, checkStatus, string)) {
 	collector := snapshots.NewCollector(database, nil, nil, nil, nil, weekStartDayFromConfig(cfg))
 
-	for _, provider := range []string{"claude", "codex", "copilot"} {
+	for _, provider := range []string{"claude", "codex", "copilot", "gemini"} {
 		if provider == "claude" && !cfg.Providers.Claude.Enabled {
 			continue
 		}
@@ -290,6 +314,9 @@ func checkSnapshots(cfg *config.Config, database *db.DB, add func(string, checkS
 			continue
 		}
 		if provider == "copilot" && !cfg.Providers.Copilot.Enabled {
+			continue
+		}
+		if provider == "gemini" && !cfg.Providers.Gemini.Enabled {
 			continue
 		}
 		latest, err := collector.GetLatest(provider, 1)

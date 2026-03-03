@@ -79,6 +79,8 @@ type ProviderConfig struct {
 	BinaryPath string `mapstructure:"binary_path"`
 	// ApprovalMode sets the tool approval mode for Gemini (default, auto_edit, yolo)
 	ApprovalMode string `mapstructure:"approval_mode"`
+	// Model sets the Gemini model to use (e.g., "gemini-2.5-pro", "gemini-2.5-flash")
+	Model string `mapstructure:"model"`
 }
 
 // ProjectConfig defines a project to manage.
@@ -268,7 +270,8 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("providers.gemini.enabled", true)
 	v.SetDefault("providers.gemini.data_path", "~/.gemini")
 	v.SetDefault("providers.gemini.binary_path", "gemini")
-	v.SetDefault("providers.gemini.approval_mode", "yolo") // Autonomous mode
+	v.SetDefault("providers.gemini.approval_mode", "yolo")           // Autonomous mode
+	v.SetDefault("providers.gemini.model", "gemini-3.1-pro-preview") // Default to 3.1 Pro
 
 	// Logging defaults
 	v.SetDefault("logging.level", DefaultLogLevel)
@@ -420,7 +423,7 @@ func Validate(cfg *Config) error {
 			if name == "" {
 				continue
 			}
-			if name != "claude" && name != "codex" && name != "copilot" {
+			if name != "claude" && name != "codex" && name != "copilot" && name != "gemini" {
 				return fmt.Errorf("providers.preference contains unknown provider: %s", pref)
 			}
 			if seen[name] {

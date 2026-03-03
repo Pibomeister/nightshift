@@ -1,0 +1,25 @@
+# Nightshift config with Gemini provider
+providers:
+  preference:
+    - gemini
+    - claude
+    - codex
+    - copilot
+  gemini:
+    enabled: true
+    data_path: "~/.gemini"
+    model: "gemini-3.1-pro-preview"
+  claude:
+    enabled: true
+  codex:
+    enabled: true
+  copilot:
+    enabled: false
+
+budget:
+  mode: daily
+  max_percent: 100
+  token_budget: 100000
+
+logging:
+  level: info
